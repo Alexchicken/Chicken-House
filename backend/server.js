@@ -12,10 +12,20 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// RUTA DEL CERTIFICADO SSL
+// =====================================
+// CERTIFICADO SSL
+// =====================================
+
 const caPath = path.join(__dirname, "ca.pem");
 
-// CONEXIÓN A MYSQL EN AIVEN
+const ca = process.env.DB_SSL_CA_BASE64
+    ? Buffer.from(process.env.DB_SSL_CA_BASE64, "base64").toString("utf8")
+    : fs.readFileSync(caPath);
+
+// =====================================
+// CONEXION A MYSQL EN AIVEN
+// =====================================
+
 const db = mysql.createPool({
     host: process.env.DB_HOST,
     port: Number(process.env.DB_PORT),
@@ -24,61 +34,78 @@ const db = mysql.createPool({
     database: process.env.DB_NAME,
 
     ssl: {
-        ca: fs.readFileSync(caPath),
+        ca: ca,
         rejectUnauthorized: true
     },
 
     waitForConnections: true,
-    connectionLimit: 10
+    connectionLimit: 10,
+    queueLimit: 0
 });
 
-// PROBAR SERVIDOR Y MYSQL
+// =====================================
+// RUTA PRINCIPAL
+// =====================================
+
 app.get("/", async (req, res) => {
     try {
         await db.query("SELECT 1");
         res.send("CHICKEN HOUSE: MySQL conectado correctamente");
     } catch (error) {
-        console.error("Error de conexión:", error);
-        res.status(500).send("Error de conexión con MySQL");
+        console.error("Error de conexion:", error.message);
+        res.status(500).send("Error de conexion con MySQL");
     }
 });
 
 // =====================================
-// RUTAS DE PRODUCTOS
+// CRUD DE PRODUCTOS
 // =====================================
 
 // MOSTRAR PRODUCTOS
 app.get("/api/productos", async (req, res) => {
     try {
-        const [rows] = await db.query(
+        const [resultados] = await db.query(
             "SELECT * FROM productos ORDER BY id DESC"
         );
-        res.json(rows);
+
+        res.json(resultados);
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Error al obtener productos" });
+        console.error("Error al consultar productos:", error);
+        res.status(500).json({ error: "Error al consultar productos" });
     }
 });
 
-// REGISTRAR PRODUCTO
+// GUARDAR PRODUCTO
 app.post("/api/productos", async (req, res) => {
     try {
-        const { nombre, descripcion, categoria, precio, imagen } = req.body;
+        const {
+            nombre,
+            descripcion,
+            categoria,
+            precio,
+            imagen
+        } = req.body;
 
-        const [result] = await db.query(
+        const [resultado] = await db.query(
             `INSERT INTO productos
             (nombre, descripcion, categoria, precio, imagen)
             VALUES (?, ?, ?, ?, ?)`,
-            [nombre, descripcion, categoria, precio, imagen]
+            [
+                nombre,
+                descripcion || "",
+                categoria || "",
+                precio,
+                imagen || ""
+            ]
         );
 
         res.json({
-            mensaje: "Producto registrado correctamente",
-            id: result.insertId
+            mensaje: "Producto guardado correctamente",
+            id: resultado.insertId
         });
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Error al registrar producto" });
+        console.error("Error al guardar producto:", error);
+        res.status(500).json({ error: "Error al guardar producto" });
     }
 });
 
@@ -86,18 +113,39 @@ app.post("/api/productos", async (req, res) => {
 app.put("/api/productos/:id", async (req, res) => {
     try {
         const { id } = req.params;
-        const { nombre, descripcion, categoria, precio, imagen } = req.body;
 
-        await db.query(
+        const {
+            nombre,
+            descripcion,
+            categoria,
+            precio,
+            imagen
+        } = req.body;
+
+        const [resultado] = await db.query(
             `UPDATE productos
-            SET nombre = ?, descripcion = ?, categoria = ?, precio = ?, imagen = ?
+            SET nombre = ?,
+                descripcion = ?,
+                categoria = ?,
+                precio = ?,
+                imagen = ?
             WHERE id = ?`,
-            [nombre, descripcion, categoria, precio, imagen, id]
+            [
+                nombre,
+                descripcion || "",
+                categoria || "",
+                precio,
+                imagen || "",
+                id
+            ]
         );
 
-        res.json({ mensaje: "Producto modificado correctamente" });
+        res.json({
+            mensaje: "Producto modificado correctamente",
+            afectados: resultado.affectedRows
+        });
     } catch (error) {
-        console.error(error);
+        console.error("Error al modificar producto:", error);
         res.status(500).json({ error: "Error al modificar producto" });
     }
 });
@@ -107,54 +155,68 @@ app.delete("/api/productos/:id", async (req, res) => {
     try {
         const { id } = req.params;
 
-        await db.query(
+        const [resultado] = await db.query(
             "DELETE FROM productos WHERE id = ?",
             [id]
         );
 
-        res.json({ mensaje: "Producto eliminado correctamente" });
+        res.json({
+            mensaje: "Producto eliminado correctamente",
+            afectados: resultado.affectedRows
+        });
     } catch (error) {
-        console.error(error);
+        console.error("Error al eliminar producto:", error);
         res.status(500).json({ error: "Error al eliminar producto" });
     }
 });
 
 // =====================================
-// RUTAS DE CLIENTES
+// CRUD DE CLIENTES
 // =====================================
 
 // MOSTRAR CLIENTES
 app.get("/api/clientes", async (req, res) => {
     try {
-        const [rows] = await db.query(
+        const [resultados] = await db.query(
             "SELECT * FROM clientes ORDER BY id DESC"
         );
-        res.json(rows);
+
+        res.json(resultados);
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Error al obtener clientes" });
+        console.error("Error al consultar clientes:", error);
+        res.status(500).json({ error: "Error al consultar clientes" });
     }
 });
 
-// REGISTRAR CLIENTE
+// GUARDAR CLIENTE
 app.post("/api/clientes", async (req, res) => {
     try {
-        const { nombre, telefono, correo, direccion } = req.body;
+        const {
+            nombre,
+            telefono,
+            correo,
+            direccion
+        } = req.body;
 
-        const [result] = await db.query(
+        const [resultado] = await db.query(
             `INSERT INTO clientes
             (nombre, telefono, correo, direccion)
             VALUES (?, ?, ?, ?)`,
-            [nombre, telefono, correo, direccion]
+            [
+                nombre,
+                telefono || "",
+                correo || "",
+                direccion || ""
+            ]
         );
 
         res.json({
-            mensaje: "Cliente registrado correctamente",
-            id: result.insertId
+            mensaje: "Cliente guardado correctamente",
+            id: resultado.insertId
         });
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Error al registrar cliente" });
+        console.error("Error al guardar cliente:", error);
+        res.status(500).json({ error: "Error al guardar cliente" });
     }
 });
 
@@ -162,18 +224,36 @@ app.post("/api/clientes", async (req, res) => {
 app.put("/api/clientes/:id", async (req, res) => {
     try {
         const { id } = req.params;
-        const { nombre, telefono, correo, direccion } = req.body;
 
-        await db.query(
+        const {
+            nombre,
+            telefono,
+            correo,
+            direccion
+        } = req.body;
+
+        const [resultado] = await db.query(
             `UPDATE clientes
-            SET nombre = ?, telefono = ?, correo = ?, direccion = ?
+            SET nombre = ?,
+                telefono = ?,
+                correo = ?,
+                direccion = ?
             WHERE id = ?`,
-            [nombre, telefono, correo, direccion, id]
+            [
+                nombre,
+                telefono || "",
+                correo || "",
+                direccion || "",
+                id
+            ]
         );
 
-        res.json({ mensaje: "Cliente modificado correctamente" });
+        res.json({
+            mensaje: "Cliente modificado correctamente",
+            afectados: resultado.affectedRows
+        });
     } catch (error) {
-        console.error(error);
+        console.error("Error al modificar cliente:", error);
         res.status(500).json({ error: "Error al modificar cliente" });
     }
 });
@@ -183,14 +263,17 @@ app.delete("/api/clientes/:id", async (req, res) => {
     try {
         const { id } = req.params;
 
-        await db.query(
+        const [resultado] = await db.query(
             "DELETE FROM clientes WHERE id = ?",
             [id]
         );
 
-        res.json({ mensaje: "Cliente eliminado correctamente" });
+        res.json({
+            mensaje: "Cliente eliminado correctamente",
+            afectados: resultado.affectedRows
+        });
     } catch (error) {
-        console.error(error);
+        console.error("Error al eliminar cliente:", error);
         res.status(500).json({ error: "Error al eliminar cliente" });
     }
 });
