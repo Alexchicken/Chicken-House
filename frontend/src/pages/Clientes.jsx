@@ -1,7 +1,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-const API = "http://localhost:3001/api/clientes";
+// CONEXIÓN CON EL BACKEND EN RENDER
+const API = "https://chicken-house-7xf5.onrender.com/api/clientes";
 
 const formularioInicial = {
     nombre: "",

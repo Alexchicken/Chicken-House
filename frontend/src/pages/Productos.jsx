@@ -1,14 +1,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-const API = "http://localhost:3001/api/productos";
+// CONEXIÓN CON EL BACKEND EN RENDER
+const API = "https://chicken-house-7xf5.onrender.com/api/productos";
 
 const formularioInicial = {
     nombre: "",
     precio: "",
     categoria: "",
-    // Se conservan vacíos para mantener compatibilidad
-    // con el backend que ya tienes.
     descripcion: "",
     imagen: ""
 };
@@ -115,8 +114,8 @@ export default function Productos() {
             nombre: producto.nombre || "",
             precio: producto.precio ?? "",
             categoria: producto.categoria || "",
-            descripcion: "",
-            imagen: ""
+            descripcion: producto.descripcion || "",
+            imagen: producto.imagen || ""
         });
 
         setIdSeleccionado(producto.id);
