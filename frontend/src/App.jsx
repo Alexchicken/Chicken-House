@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import Header from "./components/Header";
 import Inicio from "./pages/Inicio";
-import SobreNosotros from "./pages/Sobrenosotros";
+import SobreNosotros from "./pages/SobreNosotros.jsx";
 import Menu from "./pages/Menu";
 import Galeria from "./pages/Galeria";
 import Testimonios from "./pages/Testimonios";
